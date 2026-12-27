@@ -1,0 +1,23 @@
+# Local builds and machine-specific files
+*.exe
+*.pdb
+*.obj
+*.user
+*.suo
+*.zip
+.vs/
+bin/
+obj/
+dist/
+checks/
+.env
+.env.*
+*.jsonl
+*.sqlite*
+window.txt
+forecast.json
+public-sites.json
+public-prices.json
+model-index.json
+Thumbs.db
+.DS_Store

@@ -1,0 +1,20 @@
+{
+  "name": "token-pulse-local",
+  "interface": {
+    "displayName": "Token Pulse"
+  },
+  "plugins": [
+    {
+      "name": "token-pulse",
+      "source": {
+        "source": "local",
+        "path": "./plugins/token-pulse"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

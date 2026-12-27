@@ -1,0 +1,19 @@
+{
+  "name": "token-pulse",
+  "version": "1.3.4",
+  "description": "自动收录 OpenAI 公开模型，分模型统计 Codex 用量，按开源公开价比价，查看全员重置预测和公告。",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Token Pulse · 用量与比价",
+    "shortDescription": "查看用量、基础估价、保守估价与价格区间",
+    "longDescription": "自动更新 Codex 和 OpenAI SDK 模型目录、公开价格，按本机 Token 用量估算不同中转站费用。支持模型搜索、手填单价和倍率。可同步 codex-reset.com 全员重置预测和公告。",
+    "developerName": "Token Pulse",
+    "category": "Productivity",
+    "brandColor": "#6951F2",
+    "defaultPrompt": [
+      "打开 Token Pulse 模型比价窗口",
+      "按模型比较本周的中转站费用",
+      "查看全员重置预测和最近公告"
+    ]
+  }
+}
