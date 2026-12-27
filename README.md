@@ -3,22 +3,30 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Z401401/Token-Pulse/releases/download/v1.4.0/Token-Pulse-1.4.0-Windows-x64.zip">下载 Windows x64 便携版</a></strong>
-  &nbsp; · &nbsp; <a href="https://github.com/Z401401/Token-Pulse/releases/latest">校验文件</a><br>
-  <a href="使用说明.txt">完整操作手册</a>
-  &nbsp; · &nbsp; <a href="https://github.com/Z401401/Token-Pulse/issues">反馈问题</a>
+  <strong><a href="https://github.com/Z401401/Token-Pulse/releases/download/v1.4.0/Token-Pulse-1.4.0-Windows-x64.zip">下载 Windows x64 便携版</a></strong> · <a href="https://github.com/Z401401/Token-Pulse/releases/tag/v1.4.0">v1.4.0</a><br>
+  <a href="README.en.md">English</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="使用说明.txt">操作手册</a> · <a href="https://github.com/Z401401/Token-Pulse/issues">反馈</a>
 </p>
 
-**Token Pulse** 把 Codex 的本机用量、账号额度和模型报价放在一起。写代码时，用迷你条留意剩余额度。想查某一天为什么用量突然升高，就展开趋势图，看那天发了多少次请求、复用了多少输入。准备换报价方案时，可以直接用这批请求试算差价。
+**Token Pulse 是一款开源的 Windows 桌面工具。** 在 Codex 里看剩余额度和缓存命中率，在独立窗口按模型核对用量，用同一批请求比较不同报价。解压即可运行，查看本地统计无需 API 密钥。
 
 <p align="center">
   <img src="docs/compact-view-wide.png" width="100%" alt="迷你条显示近七天总量、命中率、5 小时和每周剩余额度，以及输入和输出">
-  <br><sub>双击悬浮窗空白处，在完整看板和迷你条之间切换。</sub>
+  <br><sub>双击空白处收起看板。留一条额度提醒，把其余空间还给代码。</sub>
 </p>
+
+### v1.4.0 新增了什么？
+
+**重置预测、日历和 Tibo 双语动态现在可以单独打开。** 双击 `Outlook.cmd`，或点悬浮窗里的「重置预测」。你可以在同一行对照消息评分、两组预测和观察倒计时，再往下查历史日期与消息原文。
+
+<a href="docs/forecast-strip.png"><img src="docs/forecast-strip.png" width="100%" alt="新版重置预测卡，依次显示消息评分、综合预测、纯全员预测、倒计时，下方显示上次重置和历史高峰"></a>
+
+图中是模拟数据。**78%** 是社区对消息的评分，**32%** 是综合模型的 24 小时预测，**24%** 则只考虑全员重置。想看自己还剩多少额度，请看悬浮窗底部的两张额度卡。
+
+[查看七项更新与升级方法](CHANGELOG.md) · [看双月日历和中英动态](#quota)
 
 <p align="center">
   <a href="#start">开始使用</a> · <a href="#usage">用量趋势</a> · <a href="#cost">费用试算</a><br>
-  <a href="#catalog">模型库</a> · <a href="#quota">额度</a> · <a href="#faq">常见问题</a> · <a href="#build">构建</a>
+  <a href="#catalog">模型库</a> · <a href="#quota">重置日历</a> · <a href="#faq">常见问题</a> · <a href="#build">构建</a>
 </p>
 
 <a id="start"></a>
@@ -148,9 +156,7 @@
 
 ### 重置日历与 Tibo 双语动态
 
-点悬浮窗的 **「重置预测」** 或比价窗口的 **「重置日历与 Tibo 动态」**。下图使用模拟数据，分数、预测、日期和动态仅用于演示。
-
-<a href="docs/outlook-140.png"><img src="docs/outlook-140.png" width="100%" alt="重置日历与 Tibo 动态，双月日历、三组指标、观察倒计时、中英双语帖子和回复"></a>
+从 **「模型与比价 → 重置日历与 Tibo 动态」** 进入，或直接运行 `Outlook.cmd`。[点击看完整窗口](docs/outlook-140.png)。下面的截图使用模拟数据。
 
 | 指标 | 怎样阅读 |
 | --- | --- |
@@ -160,9 +166,26 @@
 | 观察窗口 | 优先使用来源明确给出的时间。标有「按原文换算」时，程序根据发帖日期与原文的太平洋时间推算。没有明确时间时不启动倒计时。 |
 | 历史高峰 | 网站综合模型给出的历史集中时段，已换算为电脑本地时间。它不能确定下一次重置的时间。 |
 
+### 翻月查看历史重置
+
+<a href="docs/calendar-grid.png"><img src="docs/calendar-grid.png" width="100%" alt="双月日历，绿色标记全员重置，橙色表示最近一次重置，蓝框表示重置券"></a>
+
 **为什么日历和「上次全员重置」可能差一天？** 日历按 UTC 日期标记，其余时间按电脑时区显示。例如 UTC 12 月 26 日 22:33 对应北京时间 12 月 27 日 06:33。日历中的绿色代表全员重置，橙色代表最近一次，蓝色边框标记重置券。鼠标悬停可以看摘要，有链接时点击日期即可打开原文。
 
-**查看消息上下文。** 「Tibo 帖子」「回复」「全部动态」展示来源收录的公开内容。程序合并重复帖子，优先显示来源提供的中文机译和原文。缺少译文时仅显示原文。进入「公告与线索」可单独查看与全员重置相关的消息。请以原帖为准。
+### 对照帖子、回复与公告
+
+「Tibo 帖子」「回复」「全部动态」展示来源收录的公开内容。程序合并重复帖子，优先显示来源提供的中文机译和原文。缺少译文时仅显示原文。进入「公告与线索」可单独查看与全员重置相关的消息。请以原帖为准。
+
+<a href="docs/tibo-feed.png"><img src="docs/tibo-feed.png" width="100%" alt="全部动态视图，同一条消息的中文机译和英文原文上下排列"></a>
+
+<details>
+<summary><b>如何分辨「公开线索」和「已公告」？</b></summary>
+
+打开「公告与线索」，留意每条消息左上角的标签。「已公告」沿用社区来源的标注，「公开线索」尚未确认。两者均无法证明个人额度已经恢复。
+
+<a href="docs/notices.png"><img src="docs/notices.png" width="100%" alt="公告与线索页面，示例消息分别标为公开线索和已公告"></a>
+
+</details>
 
 社区数据来自 [codex-reset.com](https://codex-reset.com/)。程序运行时一般每 65 至 120 秒同步，遇到限流会延后。倒计时在本机逐秒更新，不会每秒请求网站。观察截止后仍需核实重置情况，个人额度以账号记录为准。
 
@@ -239,7 +262,13 @@ $data.auto_review.week     # 本周自动安全审核
 $data.comparison.rolling7  # 近七天各方案费用估算
 ```
 
-数据读取见 [Reader.cs](src/Reader.cs)，趋势统计见 [Trend.cs](src/Trend.cs)，估价算法见 [Pricing.cs](src/Pricing.cs)。欢迎在 [Issues](https://github.com/Z401401/Token-Pulse/issues) 提交问题。请附上系统版本、程序版本和复现步骤，截图请先遮住账号及个人用量。
+数据读取见 [Reader.cs](src/Reader.cs)，趋势统计见 [Trend.cs](src/Trend.cs)，估价算法见 [Pricing.cs](src/Pricing.cs)，预测与日历解析见 [Outlook.cs](src/Outlook.cs)。
+
+## 参与项目
+
+如果 Token Pulse 帮你查清了一次用量峰值，或让你更容易选出合适的报价，欢迎在仓库右上角点一下 **★ Star**，方便下次找到项目。
+
+欢迎在 [Issues](https://github.com/Z401401/Token-Pulse/issues) 提交问题。请附上系统版本、程序版本和复现步骤，截图请先遮住账号及个人用量。
 
 ---
 
