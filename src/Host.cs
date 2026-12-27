@@ -11,9 +11,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.Runtime.InteropServices;
-[assembly: AssemblyVersion("1.3.4.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 [assembly: AssemblyProduct("Token Pulse")]
-[assembly: AssemblyFileVersion("1.3.4.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 
 partial class Panel {
@@ -28,7 +28,7 @@ partial class Panel {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     static string root=Program.Root;
     static Reader reader=new Reader();
-    static EventWaitHandle quit, bring, compare, reload;
+    static EventWaitHandle quit, bring, compare, reload, outlook;
     PriceBook book=new PriceBook(PriceBook.Home);
     CompareWindow details;
     bool syncing, standalone;
@@ -146,9 +146,9 @@ partial class Panel {
             }));
         });
     }
-    void RunPanel(){
+    void RunPanel(bool showOutlook=false){
         new WindowInteropHelper(this).EnsureHandle();
-        if(standalone)OpenDetails();else Follow();
+        if(showOutlook)OpenNews();else if(standalone)OpenDetails();else Follow();
         Scan(true);PollForecast();
         RefreshPrices(false);
         var clock=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(160)};
@@ -157,6 +157,7 @@ partial class Panel {
             if(quit.WaitOne(0)){Close();return;}
             if(bring.WaitOne(0)){standalone=false;if(small)Toggle();}
             if(compare.WaitOne(0))OpenDetails();
+            if(outlook.WaitOne(0))OpenNews();
             if(reload.WaitOne(0)){
                 book=new PriceBook(PriceBook.Home);
                 RefreshDetails();
@@ -164,6 +165,7 @@ partial class Panel {
             if(!standalone)Follow();
             else if(details==null && news==null){Close();return;}
             ticks++;
+            TickForecast();
             if(ticks%10==0)PollForecast();
             if(ticks%180==0 && !Interacting)RefreshPrices(false);
             if((ticks%13!=0 && !refreshOnShow) || (!IsVisible && details==null) || Interacting)return;
@@ -202,15 +204,16 @@ partial class Panel {
         bring=new EventWaitHandle(false,EventResetMode.AutoReset,name+"Show",out first);
         bool newHandle;
         compare=new EventWaitHandle(false,EventResetMode.AutoReset,name+"Compare",out newHandle);
+        outlook=new EventWaitHandle(false,EventResetMode.AutoReset,name+"Outlook");
         if(!first){
             if(newHandle)MessageBox.Show("旧版 Token Pulse 正在运行。请先关闭旧版悬浮窗，再启动新版。","Token Pulse");
-            else (mode=="--compare"?compare:bring).Set();
+            else (mode=="--outlook"?outlook:mode=="--compare"?compare:bring).Set();
             return 0;
         }
         reload=new EventWaitHandle(false,EventResetMode.AutoReset,name+"Reload");
         quit=new EventWaitHandle(false,EventResetMode.AutoReset,name+"Quit");
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-        var panel=new Panel{standalone=mode=="--compare"};panel.ReadSettings();panel.Closed+=delegate{app.Shutdown();};
-        panel.RunPanel();app.Run();return 0;
+        var panel=new Panel{standalone=mode=="--compare" || mode=="--outlook"};panel.ReadSettings();panel.Closed+=delegate{app.Shutdown();};
+        panel.RunPanel(mode=="--outlook");app.Run();return 0;
     }
 }

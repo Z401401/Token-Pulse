@@ -9,10 +9,8 @@ using System.Threading;
 using System.Globalization;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 
-// The community's top-level forecast refers to unscheduled global resets.
-// Deliberately exclude reset_outlook (also includes coupons), signal scores,
-// individual quota windows and local account activity.
-public sealed class ResetForecast {
+// Keep global-only probabilities separate from joint outlook and message scores.
+public sealed partial class ResetForecast {
     public const string Source="https://codex-reset.com/";
     public const string Endpoint=Source+"api/forecast";
     public const string TimelineEndpoint=Source+"api/timeline?locale=zh";
@@ -52,6 +50,7 @@ public sealed class ResetForecast {
         f.confidence=confidence=="high"?"高":confidence=="medium"?"中":confidence=="low"?"低":"未提供";
         long signalStamp=Stamp(Get(Get(root,"official_signal") as Map,"at"));
         f.signal=signalStamp>f.lastReset && signalStamp<=now+120 && now-signalStamp<86400;
+        f.ReadOutlook(root,now);
         f.nextTry=now+Math.Max(65,Math.Min(120,f.expires-now-25));
         return f;
     }
@@ -72,13 +71,16 @@ public sealed class ResetForecast {
         return "置信度"+confidence;
     }
     public string Detail(long now){
-        string info="Codex 全员重置 · 社区预测\n个人 5 小时、每周到期和重置券均不计入。";
+        string info="codex-reset.com · 社区预测\n综合含全员重置或新增重置券。全员预测不含重置券。";
         if(disabled)return info+"\n可在「模型与比价」重新启用。";
         if(Valid(now)){
-            info+="\n预测起点  "+Local(updated,"MM/dd HH:mm:ss")+"   置信度 "+confidence+
-                "\n24 小时内  "+Chance(false,now)+"      48 小时内  "+Chance(true,now)+
+            info+="\n预测起点  "+Local(updated,"MM/dd HH:mm:ss")+
+                "\n综合 24h / 48h   "+Joint(false,now)+" / "+Joint(true,now)+"   置信度 "+(jointConfidence??"未知")+
+                "\n全员 24h / 48h   "+Chance(false,now)+" / "+Chance(true,now)+"   置信度 "+confidence+
+                "\n官方消息信号  "+Score(now)+"（社区评分）\n观察截止  "+Until(now)+
+                "\n综合历史高峰  "+Peak(now)+"（本机时间）"+
                 "\n最近全员重置记录  "+Local(lastReset,"MM/dd HH:mm");
-            if(signal)info+="\n近期有公开线索，请点公告栏查看原文。";
+            if(signal)info+="\n近期有公开线索，请打开重置日历查看原文。";
         }else if(updated>0)info+="\n上份预测已过期，暂停显示概率。";
         if(error!=null)info+="\n"+error;
         return info+"\n预测不能保证个人额度到账。";
@@ -87,6 +89,13 @@ public sealed class ResetForecast {
         bool fresh=Valid(now);
         return new {source=Source,scope="global_only",enabled=!disabled,available=fresh,
             probability_24h_percent=fresh?day:null,probability_48h_percent=fresh?twoDays:null,
+            combined=new {scope="global_or_new_banked",probability_24h_percent=fresh?jointDay:null,
+                probability_48h_percent=fresh?jointTwo:null,confidence=fresh?jointConfidence:null,
+                historical_peak_local=fresh?Peak(now):null},
+            signal_score_percent=fresh?score:null,signal_url=fresh?GlobalNotice.SafeLink(signalUrl):null,
+            observation_deadline_local=fresh&&deadline>0?Local(deadline,"yyyy-MM-dd HH:mm:ss zzz"):null,
+            deadline_source=fresh?deadlineSource:null,remaining_seconds=fresh&&deadline>0?(long?)Math.Max(0,deadline-now):null,
+            calendar_utc=disabled?new CalendarEvent[0]:timeline.calendar,tibo=feed.Json(disabled,now),
             updated_local=Local(updated,"yyyy-MM-dd HH:mm:ss zzz"),expires_local=Local(expires,"yyyy-MM-dd HH:mm:ss zzz"),
             last_global_reset_local=fresh?Local(lastReset,"yyyy-MM-dd HH:mm:ss zzz"):null,
             confidence=fresh?confidence:null,recent_public_signal=fresh && signal,error,announcements=timeline.Json(disabled,now)};
@@ -104,6 +113,8 @@ public sealed class ResetForecast {
             if(File.Exists(file))f=PriceBook.Serializer().Deserialize<ResetForecast>(File.ReadAllText(file))??f;
         }catch(Exception){}
         if(f.timeline==null || f.timeline.items==null || f.timeline.items.Any(n=>n==null))f.timeline=new GlobalTimeline();
+        if(f.timeline.calendar==null || f.timeline.calendar.Any(n=>n==null))f.timeline.calendar=new CalendarEvent[0];
+        if(f.feed==null || f.feed.items==null || f.feed.items.Any(n=>n==null))f.feed=new TiboFeed();
         f.disabled=File.Exists(Path.Combine(PriceBook.Home,"forecast.paused"));
         return f;
     }
@@ -136,7 +147,7 @@ public sealed class ResetForecast {
                     WebHeaderCollection headers;
                     var text=PriceFeeds.Download(Endpoint,512*1024,out headers);
                     var parsed=Parse(text,headers["x-published-checked-at"],headers["x-published-expires-at"],PriceBook.Now());
-                    parsed.timeline=f.timeline;f=parsed;
+                    parsed.timeline=f.timeline;parsed.feed=f.feed;f=parsed;
                 }catch(WebException ex){
                     using(var response=ex.Response as HttpWebResponse){
                         if(response!=null && (int)response.StatusCode==429){
@@ -145,8 +156,7 @@ public sealed class ResetForecast {
                     }
                 }catch(InvalidDataException ex){f.error=ex.Message;}
                 catch(Exception){f.error="暂时无法读取预测";}
-                // Both requests have the same cooldown, independent last-good data and expiry.
-                // Save the cooldown before starting the second request, even after a slow first one.
+                // Preserve each last good response and respect the shared retry deadline.
                 long start=PriceBook.Now();
                 f.nextTry=Math.Max(start+65,f.nextTry);
                 try{f.Save();}catch(Exception){f.timeline.error="无法保存公告缓存";return f;}
@@ -160,11 +170,31 @@ public sealed class ResetForecast {
                         using(var response=ex.Response as HttpWebResponse){
                             if(response!=null && (int)response.StatusCode==429){
                                 f.nextTry=Math.Max(f.nextTry,RetryTime(response.Headers["Retry-After"],PriceBook.Now()));
+                                throttled=true;
                                 f.timeline.error="公告限流，稍后重试";
                             }else f.timeline.error="暂时无法连接公告源";
                         }
                     }catch(InvalidDataException ex){f.timeline.error=ex.Message;}
                     catch(Exception){f.timeline.error="暂时无法读取公告";}
+                }
+                f.MatchWindow();
+                if(!throttled && !File.Exists(Path.Combine(PriceBook.Home,"forecast.paused"))){
+                    long began=PriceBook.Now();
+                    f.nextTry=Math.Max(f.nextTry,began+65);
+                    try{f.Save();}catch(Exception){f.feed.error="无法保存动态缓存";return f;}
+                    try{
+                        WebHeaderCollection headers;
+                        string text=PriceFeeds.Download(FeedEndpoint,2*1024*1024,out headers);
+                        f.feed=TiboFeed.Parse(text,headers["x-published-checked-at"],headers["x-published-expires-at"],PriceBook.Now());
+                        f.nextTry=Math.Max(began+65,Math.Min(f.nextTry,f.feed.expires-25));
+                    }catch(WebException ex){
+                        using(var response=ex.Response as HttpWebResponse){
+                            if(response!=null && (int)response.StatusCode==429){
+                                f.nextTry=Math.Max(f.nextTry,RetryTime(response.Headers["Retry-After"],PriceBook.Now()));
+                                f.feed.error="动态限流，稍后重试";
+                            }else f.feed.error="暂时无法连接动态源";
+                        }
+                    }catch(Exception){f.feed.error="暂时无法更新动态";}
                 }
                 try{f.Save();}catch(Exception){f.error="预测缓存写入失败";}
                 return f;
@@ -176,6 +206,8 @@ public sealed class ResetForecast {
 public sealed class GlobalNotice {
     public string id,summary,original,url;
     public bool announced;
+    public bool reply;
+    public long end;
     public long at;
     public string Label(){return announced?"已公告":"公开线索";}
     // No userinfo, ports, query, fragments, escaped bytes or shell parameters.
@@ -193,6 +225,7 @@ public sealed class GlobalNotice {
 }
 
 public sealed class GlobalTimeline {
+    public CalendarEvent[] calendar=new CalendarEvent[0];
     public GlobalNotice[] items=new GlobalNotice[0];
     public long updated,expires;
     public string error;
@@ -208,6 +241,7 @@ public sealed class GlobalTimeline {
             throw new InvalidDataException("无法校验公告");
         var result=new GlobalTimeline{updated=stamp,expires=Math.Min(stamp+900,expiry>0?expiry:stamp+900)};
         if(!result.Fresh(now))throw new InvalidDataException("公告源已过期");
+        result.calendar=CalendarEvent.Read(rows,now);
         var list=new List<GlobalNotice>();
         foreach(var row in rows.OfType<Map>()){
             if(!Object.Equals(ResetForecast.Get(row,"group"),"reset") ||
@@ -216,6 +250,7 @@ public sealed class GlobalTimeline {
                !Object.Equals(ResetForecast.Get(row,"preview")??false,false) ||
                !Object.Equals(ResetForecast.Get(row,"banked_grant")??false,false))continue;
             var entry=new GlobalNotice{
+                end=ResetForecast.WindowEnd(ResetForecast.Get(row,"official_window") as Map,ResetForecast.Stamp(ResetForecast.Get(row,"announced_at"))),
                 id=ResetForecast.Get(row,"id") as string,at=ResetForecast.Stamp(ResetForecast.Get(row,"announced_at")),
                 announced=Object.Equals(ResetForecast.Get(row,"announcement_state"),"announced"),
                 summary=GlobalNotice.Clean(ResetForecast.Get(row,"localized_summary") as string,360),

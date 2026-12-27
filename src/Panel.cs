@@ -107,7 +107,7 @@ partial class Panel : Window {
     string[] chartColors={Blue,Pink,Mint,Purple};
     void Draw(bool transition=false){
         Canvas previous=ResetPlot(transition && !small);
-        clearHover=null;updatePrediction=null;updateModelBadge=null;layout.Clear();frame.Children.Clear();
+        clearHover=null;updatePrediction=null;smallClock=null;updateModelBadge=null;layout.Clear();frame.Children.Clear();
         frame.Width=W+extraX;frame.Height=small?64:H+extraY;
         var bg=Box(0,0,RightX,small?(Length)64:BottomY,"#121628",9);
         bg.Background=Gradient("#1E2140","#111528",65);

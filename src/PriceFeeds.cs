@@ -73,8 +73,8 @@ static class PriceFeeds {
         return Download(address,MaxBytes,out headers);
     }
     public static string Download(string address,int byteLimit,out WebHeaderCollection headers){
-        var request=(HttpWebRequest)WebRequest.Create(address==ResetForecast.TimelineEndpoint?address:Normalize(address));
-        request.Method="GET";request.Accept="application/json";request.UserAgent="TokenPulse/1.3.4 (Windows desktop; personal use)";
+        var request=(HttpWebRequest)WebRequest.Create(address==ResetForecast.TimelineEndpoint||address==ResetForecast.FeedEndpoint?address:Normalize(address));
+        request.Method="GET";request.Accept="application/json";request.UserAgent="TokenPulse/1.4.0 (+https://github.com/Z401401/Token-Pulse)";
         request.AllowAutoRedirect=false;request.UseDefaultCredentials=false;
         request.Timeout=15000;request.ReadWriteTimeout=15000;
         request.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;

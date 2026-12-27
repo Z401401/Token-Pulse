@@ -478,10 +478,49 @@ class CoreTests {
         Check(reader.rows.Count==1 && reader.Review(2).requests==1,"Exact model only");
         Check(!book.Compare(ModelUsage.Group(reader.rows)).Single().complete,"Ordinary missing prices still block complete totals");
     }
+    static void OutlookTests(){
+        string stamp="2026-12-27T06:32:48Z";
+        long now=ResetForecast.Stamp(stamp),sent=ResetForecast.Stamp("2026-12-27T01:21:52Z");
+        var message=new {at="2026-12-27T01:21:52Z",tweet_id="777",summary="Tomorrow is the day. Lands by 4pm PST.",score=new {value=83}};
+        var raw=js.Serialize(new {updated_at=stamp,last_reset_at="2026-12-26T22:33:59Z",official_signal=message,
+            probabilities=new {rounded_24h=10,rounded_48h=20},
+            reset_outlook=new {updated_at=stamp,scope="global_or_new_banked",confidence="low",
+            probabilities=new {rounded_24h=18,rounded_48h=33},time_window=new {start_hour=4,end_hour=7,timezone="UTC"}}});
+        var f=ResetForecast.Parse(raw,stamp,null,now);
+        Check(f.Score(now)=="83%" && f.Joint(false,now)=="18%" && f.Joint(true,now)=="33%" && f.day==10 && f.twoDays==20,"Separate forecast scopes");
+        Check(f.deadline==1798416000 && f.Countdown(now)=="17:27:12","Pacific date, not UTC date");
+        Check(f.Score(now+901)=="—" && f.Joint(false,now+901)=="—" && f.Countdown(now+901)=="待更新","Hide expired values");
+        Check(ResetForecast.ParsePacific("By 4pm PST",sent)==0 && ResetForecast.ParsePacific("Tomorrow by 4pm",sent)==0,"No guessed zone or date");
+        Check(ResetForecast.ParsePacific("Tomorrow or today by 4pm PST",sent)==0 && ResetForecast.ParsePacific("Not tomorrow by 4pm PST",sent)==0,"Reject ambiguous and negative notices");
+        Check(ResetForecast.ParsePacific("Tomorrow by 4pm PDT",sent)==1798412400,"Explicit summer offset");
+        Check(ResetForecast.ParsePacific("Tomorrow by 4pm PT",sent)==1798416000,"Pacific winter zone");
+        Check(f.Peak(now)!="—" && f.Peak(now+910)=="—","Local peak respects freshness");
+        var malformed=ResetForecast.Parse(raw.Replace("global_or_new_banked","unknown"),stamp,null,now);
+        Check(!malformed.jointDay.HasValue && malformed.day==10,"Missing joint is not the global value");
+        var signal=ResetForecast.Parse(raw.Replace("2026-12-27T01:21:52Z","2026-12-25T01:21:52Z"),stamp,null,now);
+        Check(signal.Score(now)=="—" && signal.deadline==0,"Past signals do not reopen a reset");
+        f.timeline.items=new[]{new GlobalNotice{id="777",end=now+10}};
+        f.MatchWindow();
+        Check(f.Countdown(now)=="00:00:10" && f.Countdown(now+10).Contains("待确认"),"Structured deadline wins, expiry is not a reset");
+        var msg=new{id="1",url="https://x.com/thsottiaux/status/1",at=stamp,text="first",localized_text="中文机译"};
+        var answer=new{id="2",url="https://x.com/thsottiaux/status/2",at=stamp,text="reply",is_reply=true};
+        var bad=new{id="3",url="https://x.com/different/status/3",at=stamp,text="not Tibo"};
+        string text=js.Serialize(new{tweets=new object[]{msg,answer,bad},radar_context=new[]{msg},fetched_at=stamp});
+        f.feed=TiboFeed.Parse(text,null,null,now);
+        Check(f.feed.items.Length==2 && f.feed.items.Count(x=>x.reply)==1 && f.feed.items[0].original=="first","Dedup, provenance and translation");
+        Reject(()=>TiboFeed.Parse(text,null,null,now+1200),"Reject expired feed");
+        var events=new object[]{new{type="reset",group="reset",confirmed=true,scope="global",announced_at="2026-12-26T22:33:59Z"},
+           new{type="credits",banked_grant=true,confirmed=true,scope="global",announced_at=stamp},
+           new{type="reset",group="reset",confirmed=false,scope="global",announced_at=stamp}};
+        var calendar=GlobalTimeline.Parse(js.Serialize(new{events,updated_at=stamp}),stamp,null,now).calendar;
+        Check(calendar.Length==2 && calendar[0].banked && calendar[1].date=="2026-12-26","UTC calendar, separate vouchers and pending claims");
+        f.disabled=true;
+        Check(!js.Serialize(f.Json(now)).Contains("中文机译") && f.Score(now)=="—" && f.Countdown(now)=="已暂停","Privacy on pause");
+    }
     public static int Main(){
         Directory.CreateDirectory(path);
         try{
-            ReaderTest();CostTest();Updates();PublicPrices();AccountScope();WindowTests();ChartTests();ForecastTests();NoticeTests();CatalogTests();CacheFields();PriceRanges();ReviewSplit();
+            ReaderTest();CostTest();Updates();PublicPrices();AccountScope();WindowTests();ChartTests();ForecastTests();NoticeTests();CatalogTests();CacheFields();PriceRanges();ReviewSplit();OutlookTests();
             Console.WriteLine("PASS: "+passed+" checks");return 0;
         }finally{Directory.Delete(path,true);}
     }
